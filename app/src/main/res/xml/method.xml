@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.EPKUT.epkkeyboard.MainActivity">
+    <subtype
+        android:label="Eastern Pwo Karen"
+        android:imeSubtypeLocale="ksw_MM"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="Western Pwo Karen"
+        android:imeSubtypeLocale="pwo_MM"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="S'gaw Karen"
+        android:imeSubtypeLocale="ksw_MM"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="Burmese"
+        android:imeSubtypeLocale="my_MM"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="English"
+        android:imeSubtypeLocale="en_US"
+        android:imeSubtypeMode="keyboard" />
+</input-method>

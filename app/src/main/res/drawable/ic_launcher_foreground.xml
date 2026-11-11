@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Centered Keyboard -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,47h60c3.3,0 6,2.7 6,6v24c0,3.3 -2.7,6 -6,6h-60c-3.3,0 -6,-2.7 -6,-6v-24c0,-3.3 2.7,-6 6,-6z" />
+
+    <!-- Keys (Row 1) -->
+    <path android:fillColor="#EADDFF" android:pathData="M30,53h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M40,53h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M50,53h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M60,53h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M70,53h8v6h-8z" />
+
+    <!-- Keys (Row 2) -->
+    <path android:fillColor="#EADDFF" android:pathData="M32,63h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M42,63h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M52,63h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M62,63h6v6h-6z" />
+    <path android:fillColor="#EADDFF" android:pathData="M72,63h6v6h-6z" />
+
+    <!-- Spacebar -->
+    <path android:fillColor="#EADDFF" android:pathData="M40,73h28v6h-28z" />
+
+    <!-- Multilingual Globe Icon above keyboard -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,25c-5,0 -9,4 -9,9s4,9 9,9s9,-4 9,-9s-4,-9 -9,-9zM54,41c-3.9,0 -7,-3.1 -7,-7s3.1,-7 7,-7s7,3.1 7,7s-3.1,7 -7,7z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53.5,26h1v16h-1zM46,33.5h16v1h-16z" />
+
+</vector>
