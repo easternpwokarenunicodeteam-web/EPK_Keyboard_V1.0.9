@@ -385,9 +385,9 @@ fun SettingsPageContent(
     val context = LocalContext.current
     val versionName = remember(context) {
         try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.5"
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.10"
         } catch (_: Exception) {
-            "1.0.5"
+            "1.0.10"
         }
     }
 
@@ -800,79 +800,31 @@ fun AboutUsScreen(
                     .fillMaxWidth()
                     .padding(vertical = 12.dp),
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    // EPKUT Logo & Title
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.epkut),
-                            contentDescription = "Eastern Pwo Karen Unicode Team Logo",
-                            modifier = Modifier
-                                .size(90.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Fit,
-                        )
+                Image(
+                    painter = painterResource(id = R.drawable.epkut),
+                    contentDescription = "Eastern Pwo Karen Unicode Team Logo",
+                    modifier = Modifier
+                        .size(90.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Fit,
+                )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                        Text(
-                            text = "Eastern Pwo Karen",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                        )
+                Text(
+                    text = "Eastern Pwo Karen",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
 
-                        Text(
-                            text = "Unicode Team",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SkyBlue,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-
-                    // PLITDT Logo & Title
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.plitdt),
-                            contentDescription = "PLITDT Logo",
-                            modifier = Modifier
-                                .size(90.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop,
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "Plone Literature &",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                        )
-
-                        Text(
-                            text = "IT Development Team",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.Red,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
+                Text(
+                    text = "Unicode Team",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SkyBlue,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
 
@@ -995,6 +947,18 @@ fun AboutUsScreen(
 
         item {
             ContactLinkCard(
+                iconRes = R.drawable.ic_tiktok,
+                iconBgColor = Color(0xFFFE2C55), // TikTok Pink/Red
+                title = "TikTok",
+                subtitle = "tiktok.com/@epkut_pwokarenunicode",
+                actionLabel = "Follow",
+                isDarkMode = isDarkMode,
+                onClick = { openUrl("https://www.tiktok.com/@epkut_pwokarenunicode") },
+            )
+        }
+
+        item {
+            ContactLinkCard(
                 icon = Icons.Default.Email,
                 iconBgColor = Color(0xFFFF6D00), // Amber Orange for Email
                 title = "Email Support",
@@ -1010,9 +974,9 @@ fun AboutUsScreen(
             val context = LocalContext.current
             val versionName = remember(context) {
                 try {
-                    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.5"
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.10"
                 } catch (_: Exception) {
-                    "1.0.5"
+                    "1.0.10"
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

@@ -11,17 +11,27 @@ import android.media.AudioManager
 import android.media.SoundPool
 import android.provider.Settings
 import android.util.Log
-import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.KeyCharacterMap
+import android.content.ClipData
+import android.content.ClipDescription
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,21 +67,23 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
     private var lastCommittedCodePoints: Int = 1
     private var suggestionJob: Job? = null
 
-    private fun isValidESuffixPair(baseC: Char, incomingC: Char?, hasMedial: Boolean = false, beforeText: String = "", lang: KeyboardLanguage = activeLanguageState.value): Boolean {
+    private fun isValidESuffixPair(baseC: Char, incomingC: Char?, hasMedial: Boolean = false, beforeText: String = ""): Boolean {
         if (incomingC == null) return false
         if (!isMyanmarConsonant(incomingC.toString())) return false
         val b = baseC
         val inc = incomingC
         if (wasPrefixAttachedFromWaiting && !(b == '\u1005' && inc == '\u1000') && !(b == '\u1019' && inc == '\u1014')) return false
 
-        if (b == '\u1014' && (inc == '\u101C' || inc == '\u1000' || inc == '\u1001' || inc == '\u1015')) return false
-        if (b == '\u101B' && (inc == '\u1014' || inc == '\u101D' || inc == '\u1010')) return false
-        if (b == '\u1019' && inc == '\u1015' && beforeText.endsWith("\u1021\u1019\u1031")) return false
+        if (b == '\u1014' && (inc == '\u101C' || inc == '\u1000' || inc == '\u1001' || inc == '\u1015' || inc == '\u1019')) return false
+        if (b == '\u1005' && inc == '\u1001') return false
+        if (b == '\u1007' && inc == '\u1019') return false
+        if (b == '\u1021' && (inc in '\u105A'..'\u105D' || inc == '\u106F' || inc == '\u1070')) return false
+        if (b == '\u101B' && inc == '\u101D') return false
+        if ((inc == '\u1014' || inc == '\u1015') && beforeText.endsWith("\u1021\u1019\u1031")) return false
         if (beforeText.endsWith("\u1021\u1014\u1031")) return false
         if (beforeText.endsWith("\u1010\u103D\u1031")) return false
         if (beforeText.endsWith("\u1001\u103C\u1031")) return false
         if (b == '\u101E' && inc == '\u101D') return false
-        if (b == '\u1021' && inc == '\u1019') return false
 
         if (hasMedial) {
             val eIdx = beforeText.lastIndexOf('\u1031')
@@ -281,7 +293,14 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                         },
                         onKeyClick = { text, lang ->
                             val insertedCount: Int
-                            if (lang == KeyboardLanguage.ENGLISH || lang == KeyboardLanguage.THAI) {
+                            if (text == "karen_flag") {
+                                if (!commitKarenFlagImage()) {
+                                    copyKarenFlagToClipboard()
+                                    currentInputConnection?.commitText("[Karen Flag]", 1)
+                                }
+                                insertedCount = 1
+                                lastCommittedCodePoints = 1
+                            } else if (lang == KeyboardLanguage.ENGLISH || lang == KeyboardLanguage.THAI) {
                                 currentInputConnection?.commitText(text, 1)
                                 insertedCount = if (text.isNotEmpty()) text.codePointCount(0, text.length) else 1
                                 lastCommittedCodePoints = insertedCount
@@ -414,6 +433,94 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
         }
     }
 
+    private fun getOrCreateKarenFlagFile(): File? {
+        val imageFile = File(cacheDir, "karen_flag.png")
+        if (!imageFile.exists() || imageFile.length() == 0L) {
+            try {
+                val bitmap = BitmapFactory.decodeResource(resources, R.drawable.ic_karen_flag)
+                    ?: return null
+                FileOutputStream(imageFile).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+            } catch (e: Exception) {
+                Log.e("EPKInputMethodService", "Error decoding/saving Karen flag image", e)
+                return null
+            }
+        }
+        return imageFile
+    }
+
+    private fun copyKarenFlagToClipboard() {
+        try {
+            val imageFile = getOrCreateKarenFlagFile() ?: return
+            val contentUri: Uri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                imageFile
+            )
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
+            val clip = ClipData.newUri(contentResolver, "Karen Flag", contentUri)
+            clipboard?.setPrimaryClip(clip)
+            Toast.makeText(this, "Karen flag image copied to clipboard! Long-press to paste.", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Log.e("EPKInputMethodService", "Error copying Karen flag to clipboard", e)
+        }
+    }
+
+    private fun commitKarenFlagImage(): Boolean {
+        val ic = currentInputConnection ?: return false
+        val editorInfo = currentInputEditorInfo ?: return false
+
+        val mimeTypes = EditorInfoCompat.getContentMimeTypes(editorInfo)
+        var hasImageSupport = false
+        for (mimeType in mimeTypes) {
+            if (ClipDescription.compareMimeTypes(mimeType, "image/png") ||
+                ClipDescription.compareMimeTypes(mimeType, "image/*") ||
+                ClipDescription.compareMimeTypes(mimeType, "image/jpeg")
+            ) {
+                hasImageSupport = true
+                break
+            }
+        }
+
+        val imageFile = getOrCreateKarenFlagFile() ?: return false
+
+        if (!hasImageSupport) {
+            return false
+        }
+
+        return try {
+            val contentUri: Uri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                imageFile
+            )
+
+            try {
+                grantUriPermission(
+                    editorInfo.packageName,
+                    contentUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (e: Exception) {
+                Log.w("EPKInputMethodService", "Could not grantUriPermission to ${editorInfo.packageName}", e)
+            }
+
+            val inputContentInfo = InputContentInfoCompat(
+                contentUri,
+                ClipDescription("Karen Flag", arrayOf("image/png")),
+                null
+            )
+
+            val flags = InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+
+            InputConnectionCompat.commitContent(ic, editorInfo, inputContentInfo, flags, null)
+        } catch (e: Exception) {
+            Log.e("EPKInputMethodService", "Error committing Karen flag content", e)
+            false
+        }
+    }
+
     private fun cycleNextLanguage() {
         val langs = currentAvailableLanguages.ifEmpty {
             listOf(KeyboardLanguage.ENGLISH, KeyboardLanguage.BURMESE, KeyboardLanguage.EASTERN_PWO, KeyboardLanguage.WESTERN_PWO, KeyboardLanguage.SGAW_KAREN, KeyboardLanguage.THAI)
@@ -536,28 +643,12 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
             return Pair(trailingPrefixMarks, trailingPrefixMarks.length)
         }
 
-        var hasMedialYa = false
-        var hasMedialRa = false
-        var hasMedialWa = false
-        var hasMedialHa = false
-
-        for (c in trailingPrefixMarks) {
-            when (c) {
-                '\u103B' -> hasMedialYa = true
-                '\u103C', in '\u105E'..'\u1060', '\u1082' -> hasMedialRa = true
-                '\u103D' -> hasMedialWa = true
-                '\u103E' -> hasMedialHa = true
-            }
-        }
-
         var hasBaseConsonantMedial = false
         for (k in cIdx + 1..i) {
             val c = before[k]
-            when (c) {
-                '\u103B' -> { hasMedialYa = true; hasBaseConsonantMedial = true }
-                '\u103C', in '\u105E'..'\u1060', '\u1082' -> { hasMedialRa = true; hasBaseConsonantMedial = true }
-                '\u103D' -> { hasMedialWa = true; hasBaseConsonantMedial = true }
-                '\u103E' -> { hasMedialHa = true; hasBaseConsonantMedial = true }
+            if (c == '\u103B' || c == '\u103C' || c in '\u105E'..'\u1060' || c == '\u1082' || c == '\u103D' || c == '\u103E') {
+                hasBaseConsonantMedial = true
+                break
             }
         }
 
@@ -584,7 +675,7 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
         val isStandaloneBasePrefix = baseConsonant == '\u1019' || baseConsonant == '\u1021' || (lang == KeyboardLanguage.EASTERN_PWO && (baseConsonant in '\u105A'..'\u105C' || baseConsonant == '\u106F' || baseConsonant == '\u1070'))
         val hasTrailingConsonantMedials = cIdx < i - 1 && (cIdx + 1 until i).any { isMyanmarMedial(before[it]) }
         val allowTrailingMedials = incomingC == '\u101D' || incomingC == '\u1014' || isStandaloneBasePrefix || isPrefixMarkTypedBeforeConsonant
-        val isESuffixTarget = (!hasTrailingConsonantMedials || allowTrailingMedials) && isValidESuffixPair(baseC = baseConsonant, incomingC = incomingC, hasMedial = hasBaseConsonantMedial, beforeText = before, lang = lang)
+        val isESuffixTarget = (!hasTrailingConsonantMedials || allowTrailingMedials) && isValidESuffixPair(baseC = baseConsonant, incomingC = incomingC, hasMedial = hasBaseConsonantMedial, beforeText = before)
 
         val maxEToKeep = if (hasEBeforeConsonant || totalECount > 1) {
             1
@@ -621,11 +712,6 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
      * Automatically reorders characters typed in visual order (e.g., typing 'ေ' first) 
      * to their correct Unicode positions.
      */
-    /**
-     * Handles standard Myanmar script typing logic (Unicode logical order).
-     * Automatically reorders characters typed in visual order (e.g., typing 'ေ' first) 
-     * to their correct Unicode positions.
-     */
     fun handleSmartMyanmarTyping(text: String, lang: KeyboardLanguage = activeLanguageState.value) {
         val ic = currentInputConnection ?: return
         if (text.isEmpty()) return
@@ -654,14 +740,11 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
         val isAtSyllableStart = lastChar == null || lastChar == ' ' || lastChar == '၊' || lastChar == '။' || lastChar == '\u1038'
 
         val isPrefixMark = sanitizedText[0] == '\u1031' || sanitizedText[0] == '\u1082' || ((isPrefixWaiting || isAtSyllableStart) && isMyanmarMedial(sanitizedText[0]))
-        val isStandalonePrefix = (beforeForPrefix == "\u1019" && sanitizedText[0] != '\u1019') || beforeForPrefix.endsWith("\u1021") || beforeForPrefix == "\u105A" || beforeForPrefix == "\u105B" || beforeForPrefix == "\u105C" || beforeForPrefix == "\u106F" || beforeForPrefix == "\u1070" || (beforeForPrefix.endsWith("\u1019") && !beforeForPrefix.endsWith("\u1021\u1019") && sanitizedText[0] != '\u1019')
-        val isAfterAsat = lastChar == '\u103A'
-        val isPrefixWaitingCandidate = true
 
-        if (isPrefixMark && isPrefixWaitingCandidate) {
+        if (isPrefixMark) {
             val beforeText = ic.getTextBeforeCursor(10, 0)?.toString() ?: ""
             val lastC = beforeText.lastOrNull()
-            if (lastC != null && (isMyanmarConsonant(lastC.toString()) || isMyanmarMedial(lastC))) {
+            if (lastC != null && (isMyanmarConsonant(lastC.toString()) || (!isPrefixWaiting && isMyanmarMedial(lastC)))) {
                 isPrefixWaiting = false
                 prefixWaitingMarks = ""
                 isPrefixMarkTypedBeforeConsonant = false
@@ -759,7 +842,6 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                     if (before.length >= 2) {
                         val lastChar = before.last()
                         val secondLastChar = before[before.length - 2]
-                        val charBeforeE = if (before.length >= 3) before[before.length - 3] else null
 
                         // Check if before ends with c1 + c1Medials + 'ေ' + c2 where c1 == c2 and c1Medials != medial (e.g. "ကျေက" + "ြ" -> "ကျကြေ")
                         if (isMyanmarConsonant(lastChar.toString()) && secondLastChar == '\u1031' && before.length >= 3) {
@@ -842,10 +924,19 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                             val isBaseCharBeforeEAsat = if (k >= 1) before[k - 1] == '\u103A' else false
                             val hasMedialsBeforeE = k < before.length - 3
                             val isC2AungOrSame = (baseCharBeforeE == '\u1021' && lastChar == '\u1021') || (baseCharBeforeE != null && baseCharBeforeE == lastChar)
+                            val isKarenSecondConsonant = lastChar in '\u105A'..'\u105D' || lastChar == '\u106F' || lastChar == '\u1070'
                             val isPrefixConsonant = baseCharBeforeE == '\u1019' || baseCharBeforeE == '\u1021' ||
                                 (lang == KeyboardLanguage.EASTERN_PWO && (baseCharBeforeE in '\u105A'..'\u105C' || baseCharBeforeE == '\u106F' || baseCharBeforeE == '\u1070')) ||
                                 hasMedialsBeforeE || isBaseCharBeforeEAsat
-                            val isEAttachedToPrefix = !isC2AungOrSame && (baseCharBeforeE == null || isPrefixConsonant)
+                            val isBlockedSuffixPair =
+                                (baseCharBeforeE == '\u1014' && (lastChar == '\u101C' || lastChar == '\u1000' || lastChar == '\u1001' || lastChar == '\u1015' || lastChar == '\u1019')) ||
+                                (baseCharBeforeE == '\u1005' && lastChar == '\u1001') ||
+                                (baseCharBeforeE == '\u1007' && lastChar == '\u1019') ||
+                                (baseCharBeforeE == '\u101B' && lastChar == '\u101D') ||
+                                (baseCharBeforeE == '\u101E' && lastChar == '\u101D') ||
+                                before.dropLast(1).endsWith("\u1021\u1014\u1031") ||
+                                ((lastChar == '\u1014' || lastChar == '\u1015') && before.dropLast(1).endsWith("\u1021\u1019\u1031"))
+                            val isEAttachedToPrefix = !isC2AungOrSame && !isBlockedSuffixPair && !(baseCharBeforeE == '\u1021' && isKarenSecondConsonant) && (baseCharBeforeE == null || isPrefixConsonant)
 
                             if (isEAttachedToPrefix) {
                                 val secondConsonant = lastChar
@@ -1023,14 +1114,14 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
 
                             if (c2 == '\u1021' || (c2 in '\u1023'..'\u102A')) {
                                 val isEBeforeC2 = c2Idx >= 1 && before[c2Idx - 1] == '\u1031'
-                                if (isEBeforeC2 && c1 == '\u1021' && c2 == '\u1021' && c1Medials.isEmpty()) {
+                                if (!hasEEnd && isEBeforeC2 && c1 == '\u1021' && c2 == '\u1021' && c1Medials.isEmpty()) {
                                     ic.commitText(insertedText, 1)
                                     isPrefixWaiting = false
                                     prefixWaitingCount = 0
                                     prefixWaitingMarks = ""
                                     return
                                 }
-                                val startIdx = if (isEBeforeC2) c2Idx - 1 else if (hasEEnd) c2Idx else c2Idx
+                                val startIdx = if (!hasEEnd && isEBeforeC2) c2Idx - 1 else c2Idx
                                 val deleteLen = before.length - startIdx
                                 ic.deleteSurroundingText(deleteLen, 0)
                                 ic.commitText("$c2$c2Medials\u1031$insertedText", 1)
@@ -1151,6 +1242,14 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                                     return
                                 }
                             }
+                            // Case 3: c1 + c2 + ွ + ေ + c3 (e.g. "ရတွေက" + "်" -> "ရေတွက်")
+                            else if (before.length >= 5 && before[before.length - 2] == '\u1031' && before[before.length - 3] == '\u103D' && before[before.length - 4] == '\u1010' && before[before.length - 5] == '\u101B' && c3 == '\u1000') {
+                                ic.deleteSurroundingText(4, 0)
+                                ic.commitText("\u1031\u1010\u103D\u1000\u103A", 1)
+                                isPrefixWaiting = false
+                                prefixWaitingCount = 0
+                                return
+                            }
                         }
                     }
 
@@ -1262,7 +1361,7 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                             val finalConsonantIdx = idx
                             if (finalConsonantIdx >= 1 && before[finalConsonantIdx - 1] == '\u1031') {
                                 val charBeforeE = if (finalConsonantIdx >= 2) before[finalConsonantIdx - 2] else null
-                                if (charBeforeE != null && (isMyanmarConsonant(charBeforeE.toString()) || charBeforeE == '\u103A' || finalConsonant == '\u101C')) {
+                                if (charBeforeE != null && (isMyanmarConsonant(charBeforeE.toString()) || (insertedText == "\u1038" && lastChar == '\u102C' && isMyanmarMedial(charBeforeE)) || charBeforeE == '\u103A' || finalConsonant == '\u101C')) {
                                     ic.commitText(insertedText, 1)
                                     isPrefixWaiting = false
                                     prefixWaitingCount = 0
@@ -1323,7 +1422,6 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                         val prevRank = getMyanmarRank(prevChar)
                         
                         if (currRank in 2..11) {
-                            if (prevChar == '\u1031' && j >= 1 && hasConsonantAndMedialBeforeE(before.substring(0, j + 1))) break
                             if (prevRank <= currRank || prevRank >= 13) break
                         } else {
                             if (prevRank <= 13 || prevRank >= 15) break
@@ -1337,13 +1435,12 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
                         ic.deleteSurroundingText(backCount, 0)
                         ic.commitText(insertedText, 1)
                         ic.commitText(segment, 1)
-                        updatePrefixWaitingState(before, insertedText)
+                        updatePrefixWaitingState()
                         return
                     }
                 }
-                val before = ic.getTextBeforeCursor(10, 0)?.toString() ?: ""
                 ic.commitText(insertedText, 1)
-                updatePrefixWaitingState(before, insertedText)
+                updatePrefixWaitingState()
                 return
             }
         } finally {
@@ -1356,20 +1453,7 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
         }
     }
 
-
-
-    private fun hasConsonantBeforePrefixRun(text: String): Boolean {
-        if (text.isEmpty()) return false
-        for (i in text.length - 1 downTo 0) {
-            val c = text[i]
-            val rank = getMyanmarRank(c)
-            if (rank == 1) return true
-            if (!isMyanmarPrefixMark(c)) return false
-        }
-        return false
-    }
-
-    private fun updatePrefixWaitingState(before: String, insertedText: String) {
+    private fun updatePrefixWaitingState() {
         val ic = currentInputConnection ?: return
         val newBefore = ic.getTextBeforeCursor(10, 0)?.toString() ?: ""
 
@@ -1406,7 +1490,7 @@ class EPKInputMethodService : InputMethodService(), LifecycleOwner, ViewModelSto
         for (i in text.length - 2 downTo 0) {
             val c = text[i]
             val rank = getMyanmarRank(c)
-            if (rank in 3..5) {
+            if (rank in 3..6) {
                 foundMedial = true
             } else if (rank == 1) {
                 return foundMedial

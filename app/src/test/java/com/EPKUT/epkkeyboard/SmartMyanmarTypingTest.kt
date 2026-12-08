@@ -39,21 +39,23 @@ class SmartMyanmarTypingTest {
     private var isPrefixMarkTypedBeforeConsonant = false
     private var wasPrefixAttachedFromWaiting = false
 
-    private fun isValidESuffixPair(baseC: Char, incomingC: Char?, hasMedial: Boolean = false, beforeText: String = "", lang: KeyboardLanguage = activeLanguageState.value): Boolean {
+    private fun isValidESuffixPair(baseC: Char, incomingC: Char?, hasMedial: Boolean = false, beforeText: String = ""): Boolean {
         if (incomingC == null) return false
         if (!isMyanmarConsonant(incomingC.toString())) return false
         val b = baseC
         val inc = incomingC
         if (wasPrefixAttachedFromWaiting && !(b == '\u1005' && inc == '\u1000') && !(b == '\u1019' && inc == '\u1014')) return false
 
-        if (b == '\u1014' && (inc == '\u101C' || inc == '\u1000' || inc == '\u1001' || inc == '\u1015')) return false
-        if (b == '\u101B' && (inc == '\u1014' || inc == '\u101D' || inc == '\u1010')) return false
-        if (b == '\u1019' && inc == '\u1015' && beforeText.endsWith("\u1021\u1019\u1031")) return false
+        if (b == '\u1014' && (inc == '\u101C' || inc == '\u1000' || inc == '\u1001' || inc == '\u1015' || inc == '\u1019')) return false
+        if (b == '\u1005' && inc == '\u1001') return false
+        if (b == '\u1007' && inc == '\u1019') return false
+        if (b == '\u1021' && (inc in '\u105A'..'\u105D' || inc == '\u106F' || inc == '\u1070')) return false
+        if (b == '\u101B' && inc == '\u101D') return false
+        if ((inc == '\u1014' || inc == '\u1015') && beforeText.endsWith("\u1021\u1019\u1031")) return false
         if (beforeText.endsWith("\u1021\u1014\u1031")) return false
         if (beforeText.endsWith("\u1010\u103D\u1031")) return false
         if (beforeText.endsWith("\u1001\u103C\u1031")) return false
         if (b == '\u101E' && inc == '\u101D') return false
-        if (b == '\u1021' && inc == '\u1019') return false
 
         if (hasMedial) {
             val eIdx = beforeText.lastIndexOf('\u1031')
@@ -178,28 +180,12 @@ class SmartMyanmarTypingTest {
             return Pair(trailingPrefixMarks, trailingPrefixMarks.length)
         }
 
-        var hasMedialYa = false
-        var hasMedialRa = false
-        var hasMedialWa = false
-        var hasMedialHa = false
-
-        for (c in trailingPrefixMarks) {
-            when (c) {
-                '\u103B' -> hasMedialYa = true
-                '\u103C', in '\u105E'..'\u1060', '\u1082' -> hasMedialRa = true
-                '\u103D' -> hasMedialWa = true
-                '\u103E' -> hasMedialHa = true
-            }
-        }
-
         var hasBaseConsonantMedial = false
         for (k in cIdx + 1..i) {
             val c = before[k]
-            when (c) {
-                '\u103B' -> { hasMedialYa = true; hasBaseConsonantMedial = true }
-                '\u103C', in '\u105E'..'\u1060', '\u1082' -> { hasMedialRa = true; hasBaseConsonantMedial = true }
-                '\u103D' -> { hasMedialWa = true; hasBaseConsonantMedial = true }
-                '\u103E' -> { hasMedialHa = true; hasBaseConsonantMedial = true }
+            if (c == '\u103B' || c == '\u103C' || c in '\u105E'..'\u1060' || c == '\u1082' || c == '\u103D' || c == '\u103E') {
+                hasBaseConsonantMedial = true
+                break
             }
         }
 
@@ -226,7 +212,7 @@ class SmartMyanmarTypingTest {
         val isStandaloneBasePrefix = baseConsonant == '\u1019' || baseConsonant == '\u1021' || (lang == KeyboardLanguage.EASTERN_PWO && (baseConsonant in '\u105A'..'\u105C' || baseConsonant == '\u106F' || baseConsonant == '\u1070'))
         val hasTrailingConsonantMedials = cIdx < i - 1 && (cIdx + 1 until i).any { isMyanmarMedial(before[it]) }
         val allowTrailingMedials = incomingC == '\u101D' || incomingC == '\u1014' || isStandaloneBasePrefix || isPrefixMarkTypedBeforeConsonant
-        val isESuffixTarget = (!hasTrailingConsonantMedials || allowTrailingMedials) && isValidESuffixPair(baseC = baseConsonant, incomingC = incomingC, hasMedial = hasBaseConsonantMedial, beforeText = before, lang = lang)
+        val isESuffixTarget = (!hasTrailingConsonantMedials || allowTrailingMedials) && isValidESuffixPair(baseC = baseConsonant, incomingC = incomingC, hasMedial = hasBaseConsonantMedial, beforeText = before)
 
         val maxEToKeep = if (hasEBeforeConsonant || totalECount > 1) {
             1
@@ -317,7 +303,7 @@ class SmartMyanmarTypingTest {
         if (isPrefixMark && isPrefixWaitingCandidate) {
             val beforeText = ic.getTextBeforeCursor(10, 0).toString()
             val lastC = beforeText.lastOrNull()
-            if (lastC != null && (isMyanmarConsonant(lastC.toString()) || isMyanmarMedial(lastC))) {
+            if (lastC != null && (isMyanmarConsonant(lastC.toString()) || (!isPrefixWaiting && isMyanmarMedial(lastC)))) {
                 isPrefixWaiting = false
                 prefixWaitingMarks = ""
                 isPrefixMarkTypedBeforeConsonant = false
@@ -492,10 +478,19 @@ class SmartMyanmarTypingTest {
                         val isBaseCharBeforeEAsat = if (k >= 1) before[k - 1] == '\u103A' else false
                         val hasMedialsBeforeE = k < before.length - 3
                         val isC2AungOrSame = (baseCharBeforeE == '\u1021' && lastChar == '\u1021') || (baseCharBeforeE != null && baseCharBeforeE == lastChar)
+                        val isKarenSecondConsonant = lastChar in '\u105A'..'\u105D' || lastChar == '\u106F' || lastChar == '\u1070'
                         val isPrefixConsonant = baseCharBeforeE == '\u1019' || baseCharBeforeE == '\u1021' ||
                             (lang == KeyboardLanguage.EASTERN_PWO && (baseCharBeforeE in '\u105A'..'\u105C' || baseCharBeforeE == '\u106F' || baseCharBeforeE == '\u1070')) ||
                             hasMedialsBeforeE || isBaseCharBeforeEAsat
-                        val isEAttachedToPrefix = !isC2AungOrSame && (baseCharBeforeE == null || isPrefixConsonant)
+                        val isBlockedSuffixPair =
+                            (baseCharBeforeE == '\u1014' && (lastChar == '\u101C' || lastChar == '\u1000' || lastChar == '\u1001' || lastChar == '\u1015' || lastChar == '\u1019')) ||
+                            (baseCharBeforeE == '\u1005' && lastChar == '\u1001') ||
+                            (baseCharBeforeE == '\u1007' && lastChar == '\u1019') ||
+                            (baseCharBeforeE == '\u101B' && lastChar == '\u101D') ||
+                            (baseCharBeforeE == '\u101E' && lastChar == '\u101D') ||
+                            before.dropLast(1).endsWith("\u1021\u1014\u1031") ||
+                            ((lastChar == '\u1014' || lastChar == '\u1015') && before.dropLast(1).endsWith("\u1021\u1019\u1031"))
+                        val isEAttachedToPrefix = !isC2AungOrSame && !isBlockedSuffixPair && !(baseCharBeforeE == '\u1021' && isKarenSecondConsonant) && (baseCharBeforeE == null || isPrefixConsonant)
 
                         if (isEAttachedToPrefix) {
                             val secondConsonant = lastChar
@@ -673,14 +668,14 @@ class SmartMyanmarTypingTest {
 
                         if (c2 == '\u1021' || (c2 in '\u1023'..'\u102A')) {
                             val isEBeforeC2 = c2Idx >= 1 && before[c2Idx - 1] == '\u1031'
-                            if (isEBeforeC2 && c1 == '\u1021' && c2 == '\u1021' && c1Medials.isEmpty()) {
+                            if (!hasEEnd && isEBeforeC2 && c1 == '\u1021' && c2 == '\u1021' && c1Medials.isEmpty()) {
                                 ic.commitText(insertedText, 1)
                                 isPrefixWaiting = false
                                 prefixWaitingCount = 0
                                 prefixWaitingMarks = ""
                                 return
                             }
-                            val startIdx = if (isEBeforeC2) c2Idx - 1 else if (hasEEnd) c2Idx else c2Idx
+                            val startIdx = if (!hasEEnd && isEBeforeC2) c2Idx - 1 else c2Idx
                             val deleteLen = before.length - startIdx
                             ic.deleteSurroundingText(deleteLen, 0)
                             ic.commitText("$c2$c2Medials\u1031$insertedText", 1)
@@ -800,6 +795,14 @@ class SmartMyanmarTypingTest {
                                 return
                             }
                         }
+                        // Case 3: c1 + c2 + ွ + ေ + c3 (e.g. "ရတွေက" + "်" -> "ရေတွက်")
+                        else if (before.length >= 5 && before[before.length - 2] == '\u1031' && before[before.length - 3] == '\u103D' && before[before.length - 4] == '\u1010' && before[before.length - 5] == '\u101B' && c3 == '\u1000') {
+                            ic.deleteSurroundingText(4, 0)
+                            ic.commitText("\u1031\u1010\u103D\u1000\u103A", 1)
+                            isPrefixWaiting = false
+                            prefixWaitingCount = 0
+                            return
+                        }
                     }
                 }
 
@@ -913,7 +916,7 @@ class SmartMyanmarTypingTest {
                         val finalConsonantIdx = idx
                         if (finalConsonantIdx >= 1 && before[finalConsonantIdx - 1] == '\u1031') {
                             val charBeforeE = if (finalConsonantIdx >= 2) before[finalConsonantIdx - 2] else null
-                            if (charBeforeE != null && (isMyanmarConsonant(charBeforeE.toString()) || charBeforeE == '\u103A' || finalConsonant == '\u101C')) {
+                            if (charBeforeE != null && (isMyanmarConsonant(charBeforeE.toString()) || (insertedText == "\u1038" && lastChar == '\u102C' && isMyanmarMedial(charBeforeE)) || charBeforeE == '\u103A' || finalConsonant == '\u101C')) {
                                 ic.commitText(insertedText, 1)
                                 isPrefixWaiting = false
                                 prefixWaitingCount = 0
@@ -978,7 +981,6 @@ class SmartMyanmarTypingTest {
                     val prevRank = getMyanmarRank(prevChar)
 
                     if (currRank in 2..11) {
-                        if (prevChar == '\u1031' && j >= 1 && hasConsonantAndMedialBeforeE(before.substring(0, j + 1))) break
                         if (prevRank <= currRank || prevRank >= 13) break
                     } else {
                         // currRank == 13 (Dot Below)
@@ -993,29 +995,17 @@ class SmartMyanmarTypingTest {
                     ic.deleteSurroundingText(backCount, 0)
                     ic.commitText(insertedText, 1)
                     ic.commitText(segment, 1)
-                    updatePrefixWaitingState(before, insertedText)
+                    updatePrefixWaitingState()
                     return
                 }
             }
-            val before = ic.getTextBeforeCursor(10, 0).toString()
             ic.commitText(insertedText, 1)
-            updatePrefixWaitingState(before, insertedText)
+            updatePrefixWaitingState()
             return
         }
     }
 
-    private fun hasConsonantBeforePrefixRun(text: String): Boolean {
-        if (text.isEmpty()) return false
-        for (i in text.length - 1 downTo 0) {
-            val c = text[i]
-            val rank = getMyanmarRank(c)
-            if (rank == 1) return true
-            if (!isMyanmarPrefixMark(c)) return false
-        }
-        return false
-    }
-
-    private fun updatePrefixWaitingState(before: String, insertedText: String) {
+    private fun updatePrefixWaitingState() {
         isVirtualExtraE = false
         val newBefore = ic.getTextBeforeCursor(10, 0).toString()
 
@@ -1051,7 +1041,7 @@ class SmartMyanmarTypingTest {
         for (i in text.length - 2 downTo 0) {
             val c = text[i]
             val rank = getMyanmarRank(c)
-            if (rank in 3..5) {
+            if (rank in 3..6) {
                 foundMedial = true
             } else if (rank == 1) {
                 return foundMedial
@@ -2609,7 +2599,7 @@ class SmartMyanmarTypingTest {
             for ((medialName, m) in medials) {
                 val expected1 = if (c == "မ" && (m.isEmpty() || m == "ှ")) "$c${m}နေ" else if (m.isEmpty()) "${c}ေန" else "$c${m}ေန"
                 val expected2 = if (c == "မ" && (m.isEmpty() || m == "ှ")) "$c${m}နေ" else if (m.isEmpty()) "${c}ေန" else "$c${m}ေန"
-                val expected3 = if (c == "ရ") "${c}ေန$m" else if (m.isEmpty()) "${c}နေ" else "${c}န${m}ေ"
+                val expected3 = if (m.isEmpty()) "${c}နေ" else "${c}န${m}ေ"
 
                 // Pattern 1: ေ + c + m + ေ + န
                 ic.buffer.clear()
@@ -2639,7 +2629,7 @@ class SmartMyanmarTypingTest {
                 resetPrefixWaiting()
                 val seq4 = listOf(c, m, "ေ", "န")
                 for (k in seq4) handleSmartMyanmarTyping(k)
-                assertEquals("Failed Pattern 4 for $c + $medialName", if (c == "ရ" || (m.isNotEmpty() && m != "ှ")) "$c${m}ေန" else "${c}${m}နေ", ic.buffer.toString())
+                assertEquals("Failed Pattern 4 for $c + $medialName", if (m.isNotEmpty() && m != "ှ") "$c${m}ေန" else "${c}${m}နေ", ic.buffer.toString())
             }
         }
     }
@@ -2989,11 +2979,11 @@ class SmartMyanmarTypingTest {
         for (k in listOf("ၰ", "ေ", "ပ", "ြ", "ာ")) handleSmartMyanmarTyping(k, KeyboardLanguage.EASTERN_PWO)
         assertEquals("ၰပြော", ic.buffer.toString())
 
-        // Burmese: န + ေ + မ + ြ + ာ -> နမြော
+        // Burmese: န + ေ + မ + ြ + ာ -> နေမြာ
         ic.buffer.clear()
         resetPrefixWaiting()
         for (k in listOf("န", "ေ", "မ", "ြ", "ာ")) handleSmartMyanmarTyping(k)
-        assertEquals("နမြော", ic.buffer.toString())
+        assertEquals("နေမြာ", ic.buffer.toString())
 
         // Burmese: လ + ှ + ေ + ဖ -> လှဖေ
         ic.buffer.clear()
@@ -3125,12 +3115,12 @@ class SmartMyanmarTypingTest {
         for (k in listOf("အ", "န", "ေ", "န", "ဲ", "့")) handleSmartMyanmarTyping(k)
         assertEquals("Failed for logical typing of အနေနဲ့ (အ + န + ေ + န + ဲ + ့)", "အနေနဲ့", ic.buffer.toString())
 
-        // Visual sequence: အ + ေ + မ + န + ဲ + ့ -> အေမနဲ့
+        // Visual sequence: အ + ေ + မ + န + ဲ + ့ -> အမေနဲ့
         ic.buffer.clear()
         isPrefixWaiting = false
         prefixWaitingCount = 0
         for (k in listOf("အ", "ေ", "မ", "န", "ဲ", "့")) handleSmartMyanmarTyping(k)
-        assertEquals("Failed for visual typing of အမေနဲ့ (အ + ေ + မ + န + ဲ + ့)", "အေမနဲ့", ic.buffer.toString())
+        assertEquals("Failed for visual typing of အမေနဲ့ (အ + ေ + မ + န + ဲ + ့)", "အမေနဲ့", ic.buffer.toString())
 
         // Visual sequence: အ + ေ + ဖ + န + ဲ + ့ -> အေဖနဲ့
         ic.buffer.clear()
@@ -3139,12 +3129,12 @@ class SmartMyanmarTypingTest {
         for (k in listOf("အ", "ေ", "ဖ", "န", "ဲ", "့")) handleSmartMyanmarTyping(k)
         assertEquals("Failed for visual typing of အဖေနဲ့ (အ + ေ + ဖ + န + ဲ + ့)", "အဖေနဲ့", ic.buffer.toString())
 
-        // Visual sequence: အ + ေ + မ -> အေမ
+        // Visual sequence: အ + ေ + မ -> အမေ
         ic.buffer.clear()
         isPrefixWaiting = false
         prefixWaitingCount = 0
         for (k in listOf("အ", "ေ", "မ")) handleSmartMyanmarTyping(k)
-        assertEquals("Failed for visual typing of အမေ (အ + ေ + မ)", "အေမ", ic.buffer.toString())
+        assertEquals("Failed for visual typing of အမေ (အ + ေ + မ)", "အမေ", ic.buffer.toString())
 
         // Visual sequence: အ + ေ + ဖ -> အေဖ
         ic.buffer.clear()
@@ -3153,12 +3143,12 @@ class SmartMyanmarTypingTest {
         for (k in listOf("အ", "ေ", "ဖ")) handleSmartMyanmarTyping(k)
         assertEquals("Failed for visual typing of အဖေ (အ + ေ + ဖ)", "အဖေ", ic.buffer.toString())
 
-        // Logical sequence: န + ေ + မ + ှ + ာ -> နမှော
+        // Logical sequence: န + ေ + မ + ှ + ာ -> နေမှာ
         ic.buffer.clear()
         isPrefixWaiting = false
         prefixWaitingCount = 0
         for (k in listOf("န", "ေ", "မ", "ှ", "ာ")) handleSmartMyanmarTyping(k)
-        assertEquals("Failed for logical typing of နေမှာ (န + ေ + မ + ှ + ာ)", "နမှော", ic.buffer.toString())
+        assertEquals("Failed for logical typing of နေမှာ (န + ေ + မ + ှ + ာ)", "နေမှာ", ic.buffer.toString())
 
         // Visual sequence: ေ + န + မ + ှ + ာ -> နေမှာ
         ic.buffer.clear()
@@ -3452,7 +3442,7 @@ class SmartMyanmarTypingTest {
             resetPrefixWaiting()
             val seq3 = listOf("ရ", "ေ", "န")
             for (k in seq3) handleSmartMyanmarTyping(k, lang)
-            assertEquals("Failed for typing ရ + ေ + န in $lang", "ရေန", ic.buffer.toString())
+            assertEquals("Failed for typing ရ + ေ + န in $lang", "ရနေ", ic.buffer.toString())
         }
     }
 
@@ -3669,8 +3659,8 @@ class SmartMyanmarTypingTest {
             for (c in consonants) {
                 val expectedVisualMyar = if (c == "အ" || (lang == KeyboardLanguage.EASTERN_PWO && c in listOf("ၜ", "ၯ", "ၰ"))) "${c}မျေား" else "${c}ေများ"
                 val expectedVisualMrar = if (c == "အ" || (lang == KeyboardLanguage.EASTERN_PWO && c in listOf("ၜ", "ၯ", "ၰ"))) "${c}မြေား" else "${c}ေမြား"
-                val expectedLogicalMyar = "${c}မျေား"
-                val expectedLogicalMrar = "${c}မြေား"
+                val expectedLogicalMyar = if (c == "န" || c == "ဇ") "${c}ေများ" else "${c}မျေား"
+                val expectedLogicalMrar = if (c == "န" || c == "ဇ") "${c}ေမြား" else "${c}မြေား"
 
                 // Visual sequence: ေ + c + မ + ျ + ာ + း
                 ic.buffer.clear()
@@ -3902,9 +3892,12 @@ class SmartMyanmarTypingTest {
         // 4b. ေ + C1 + C2 -> C1 + ေ + C2 (e.g. ေ + တ + ဖ -> တေဖ, ေ + က + ပ -> ကေပ)
         for (c1 in consonants) {
             for (c2 in consonants) {
-                if (c1 == "န" && (c2 == "လ" || c2 == "က" || c2 == "ခ" || c2 == "ပ")) continue // နေလ, နေက, နေခ, နေပါ
+                if (c1 == "န" && (c2 == "လ" || c2 == "က" || c2 == "ခ" || c2 == "ပ" || c2 == "မ")) continue // နေလ, နေက, နေခ, နေပါ, နေမှာ
+                if (c1 == "စ" && c2 == "ခ") continue // စေချင်
+                if (c1 == "ဇ" && c2 == "မ") continue // ဇေမှာ
+                if (c1 == "အ" && c2 in listOf("ၚ", "ၜ", "ၛ", "ၯ", "ၰ")) continue // အေၜၠယ်
                 if (c1 == "မ" && c2 == "မ") continue // မေမေ
-                if (c1 == "ရ" && (c2 == "ဝ" || c2 == "န")) continue // ရေဝ, ရေနံ
+                if (c1 == "ရ" && c2 == "ဝ") continue // ရေဝ
                 if (c1 == "သ" && c2 == "ဝ") continue // သေဝ
                 if (c2 == "ဝ" || c2 == "ဍ") continue
                 if (c1 == c2) continue
@@ -3916,7 +3909,7 @@ class SmartMyanmarTypingTest {
                 handleSmartMyanmarTyping(c1, lang)
                 handleSmartMyanmarTyping("ေ", lang)
                 handleSmartMyanmarTyping(c2, lang)
-                val expectedLogical = if ((c1 == "အ" && c2 == "မ") || (c1 == "ရ" && c2 == "တ")) "${c1}\u1031${c2}" else "${c1}${c2}\u1031"
+                val expectedLogical = "${c1}${c2}\u1031"
                 assertEquals("Failed $c1 + ေ + $c2", expectedLogical, ic.buffer.toString())
 
                 ic.buffer.clear()
@@ -4159,8 +4152,9 @@ class SmartMyanmarTypingTest {
                 for (c3 in testConsonants) {
                     if (c1 == c2 || c2 == c3) continue
                     if (c2 == "န" || c2 == "ရ" || c2 == "သ" || c3 == "ဝ" || c3 == "ဍ") continue
-                    if (c2 == "အ" && c3 == "မ") continue
-                    if (c1 == "အ" && c2 == "မ" && c3 == "ပ") continue
+                    if (c2 == "စ" && c3 == "ခ") continue
+                    if (c2 == "ဇ" && c3 == "မ") continue
+                    if (c1 == "အ" && c2 == "မ" && (c3 == "န" || c3 == "ပ")) continue
 
                     ic.buffer.clear()
                     resetPrefixWaiting()
@@ -4168,6 +4162,140 @@ class SmartMyanmarTypingTest {
                     for (k in seq) handleSmartMyanmarTyping(k, KeyboardLanguage.BURMESE)
                     val expected = "${c1}${c2}${c3}\u1031"
                     assertEquals("Failed for $seq", expected, ic.buffer.toString())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testUserGoogleSheetTypingFixes() {
+        val languages = listOf(KeyboardLanguage.BURMESE, KeyboardLanguage.EASTERN_PWO)
+
+        val testCases = listOf(
+            // 1. ချွေး (Wrong: ချေ ွး)
+            "ချွေး" to listOf(
+                listOf("ခ", "ျ", "ွ", "ေ", "း"),
+                listOf("ခ", "ျ", "ေ", "ွ", "း"),
+                listOf("ေ", "ခ", "ျ", "ွ", "း"),
+                listOf("ေ", "ျ", "ွ", "ခ", "း"),
+                listOf("ခ", "ွ", "ေ", "ျ", "း"),
+                listOf("ေ", "ခ", "ွ", "ျ", "း")
+            ),
+            // 2. ခြွေး (Wrong: ခြေ ွး)
+            "ခြွေး" to listOf(
+                listOf("ခ", "ြ", "ွ", "ေ", "း"),
+                listOf("ခ", "ြ", "ေ", "ွ", "း"),
+                listOf("ေ", "ခ", "ြ", "ွ", "း"),
+                listOf("ေ", "ြ", "ွ", "ခ", "း")
+            ),
+            // 3 & 8. တွေများ (Wrong: တွမျေား)
+            "တွေများ" to listOf(
+                listOf("တ", "ွ", "ေ", "မ", "ျ", "ာ", "း"),
+                listOf("ေ", "တ", "ွ", "မ", "ျ", "ာ", "း"),
+                listOf("တ", "ေ", "ွ", "မ", "ျ", "ာ", "း"),
+                listOf("ေ", "ွ", "တ", "မ", "ျ", "ာ", "း")
+            ),
+            // 4. မျေကား (Wrong: မျကေား)
+            "မျေကား" to listOf(
+                listOf("မ", "ျ", "ေ", "က", "ာ", "း"),
+                listOf("ေ", "မ", "ျ", "က", "ာ", "း")
+            ),
+            // 5. မြေကား (Wrong: မြကေား)
+            "မြေကား" to listOf(
+                listOf("မ", "ြ", "ေ", "က", "ာ", "း"),
+                listOf("ေ", "မ", "ြ", "က", "ာ", "း")
+            ),
+            // 6. တွေသား (Wrong: တွသေား)
+            "တွေသား" to listOf(
+                listOf("တ", "ွ", "ေ", "သ", "ာ", "း"),
+                listOf("ေ", "တ", "ွ", "သ", "ာ", "း")
+            ),
+            // 7. တွေပြား (Wrong: တွပြေား)
+            "တွေပြား" to listOf(
+                listOf("တ", "ွ", "ေ", "ပ", "ြ", "ာ", "း"),
+                listOf("ေ", "တ", "ွ", "ပ", "ြ", "ာ", "း")
+            ),
+            // 9. ရွှေ့ (Wrong: ရွေ ှ့)
+            "ရွှေ့" to listOf(
+                listOf("ရ", "ွ", "ှ", "ေ", "့"),
+                listOf("ရ", "ွ", "ေ", "ှ", "့"),
+                listOf("ေ", "ရ", "ွ", "ှ", "့"),
+                listOf("ေ", "ွ", "ှ", "ရ", "့"),
+                listOf("ရ", "ှ", "ေ", "ွ", "့"),
+                listOf("ေ", "ရ", "ှ", "ွ", "့")
+            ),
+            // 10. ဖြစ်စေချင် (Wrong: ဖြစ်စချေင်)
+            "ဖြစ်စေချင်" to listOf(
+                listOf("ဖ", "ြ", "စ", "်", "စ", "ေ", "ခ", "ျ", "င", "်"),
+                listOf("ဖ", "ြ", "စ", "်", "ေ", "စ", "ခ", "ျ", "င", "်")
+            ),
+            // 11. မီ့အေၜၠယ် (Wrong: မီ့အၜၠေယ်) - Eastern Pwo Karen
+            "မီ့အေၜၠယ်" to listOf(
+                listOf("မ", "ီ", "့", "အ", "ေ", "ၜ", "ၠ", "ယ", "်"),
+                listOf("မ", "ီ", "့", "ေ", "အ", "ၜ", "ၠ", "ယ", "်")
+            ),
+            // 12. ဖြစ်နေမှာ (Wrong: ဖြစ်နမှော)
+            "ဖြစ်နေမှာ" to listOf(
+                listOf("ဖ", "ြ", "စ", "်", "န", "ေ", "မ", "ှ", "ာ"),
+                listOf("ဖ", "ြ", "စ", "်", "ေ", "န", "မ", "ှ", "ာ")
+            ),
+            // 13. အမေနဲ့ (Wrong: အေမနဲ့)
+            "အမေနဲ့" to listOf(
+                listOf("အ", "ေ", "မ", "န", "ဲ", "့"),
+                listOf("အ", "မ", "ေ", "န", "ဲ", "့")
+            ),
+            // 14. ပျော်စေချင် (Wrong: ပျော်စချေင်)
+            "ပျော်စေချင်" to listOf(
+                listOf("ပ", "ျ", "ေ", "ာ", "်", "စ", "ေ", "ခ", "ျ", "င", "်"),
+                listOf("ပ", "ျ", "ေ", "ာ", "်", "ေ", "စ", "ခ", "ျ", "င", "်")
+            ),
+            // 15. အဆင်ပြေအောင်နေကြ (Wrong: အေဆင်ပြအောင်နကြေ)
+            "အဆင်ပြေအောင်နေကြ" to listOf(
+                listOf("အ", "ဆ", "င", "်", "ပ", "ြ", "ေ", "ေ", "အ", "ာ", "င", "်", "န", "ေ", "က", "ြ"),
+                listOf("အ", "ဆ", "င", "်", "ပ", "ြ", "ေ", "အ", "ေ", "ာ", "င", "်", "န", "ေ", "က", "ြ"),
+                listOf("အ", "ဆ", "င", "်", "ေ", "ပ", "ြ", "ေ", "အ", "ာ", "င", "်", "ေ", "န", "က", "ြ")
+            ),
+            // 16. ကြည်နေမှရမယ် (Wrong: ကြည်နမှရေမယ်)
+            "ကြည်နေမှရမယ်" to listOf(
+                listOf("က", "ြ", "ည", "်", "န", "ေ", "မ", "ှ", "ရ", "မ", "ယ", "်"),
+                listOf("က", "ြ", "ည", "်", "ေ", "န", "မ", "ှ", "ရ", "မ", "ယ", "်")
+            ),
+            // 17. မယ်ရနော် (Wrong: မယ်ရေနာ်)
+            "မယ်ရနော်" to listOf(
+                listOf("မ", "ယ", "်", "ရ", "ေ", "န", "ာ", "်"),
+                listOf("မ", "ယ", "်", "ရ", "န", "ေ", "ာ", "်")
+            ),
+            // 18. ပိုင်ဇေမှာ (Wrong: ပိုင်ဇမှော)
+            "ပိုင်ဇေမှာ" to listOf(
+                listOf("ပ", "ိ", "ု", "င", "်", "ဇ", "ေ", "မ", "ှ", "ာ"),
+                listOf("ပ", "ိ", "ု", "င", "်", "ေ", "ဇ", "မ", "ှ", "ာ")
+            ),
+            // 19. ရတော့ (Wrong: ရေတာ့)
+            "ရတော့" to listOf(
+                listOf("ရ", "ေ", "တ", "ာ", "့"),
+                listOf("ရ", "တ", "ေ", "ာ", "့")
+            ),
+            // 20. ဘာလုပ်နေကြ (Wrong: ဘာလုပ်နကြေ)
+            "ဘာလုပ်နေကြ" to listOf(
+                listOf("ဘ", "ာ", "လ", "ု", "ပ", "်", "န", "ေ", "က", "ြ"),
+                listOf("ဘ", "ာ", "လ", "ု", "ပ", "်", "ေ", "န", "က", "ြ")
+            ),
+            // 21. ရနေ (Wrong: ရေန)
+            "ရနေ" to listOf(
+                listOf("ရ", "ေ", "န"),
+                listOf("ရ", "န", "ေ")
+            )
+        )
+
+        for (lang in languages) {
+            for ((expected, sequences) in testCases) {
+                for (seq in sequences) {
+                    ic.buffer.clear()
+                    resetPrefixWaiting()
+                    for (k in seq) {
+                        handleSmartMyanmarTyping(k, lang)
+                    }
+                    assertEquals("Failed for $seq in $lang", expected, ic.buffer.toString())
                 }
             }
         }

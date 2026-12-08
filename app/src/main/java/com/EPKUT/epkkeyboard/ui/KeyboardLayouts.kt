@@ -442,7 +442,7 @@ object KeyboardLayouts {
     )
 
     val EmojiSmileys = listOf(
-        "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇",
+        "karen_flag", "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇",
         "🙂", "🙃", "😉", "😌", "😍", "🥰", "😘", "😗", "😙", "😚",
         "😋", "😛", "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🤩",
         "🥳", "😏", "😒", "😞", "😔", "😟", "😕", "🙁", "☹️", "😣",
@@ -563,6 +563,15 @@ object KeyboardLayouts {
         "®️", "👁‍🗨", "🔚", "🔛", "🔝", "🔜"
     )
 
+    val EmojiFlags = listOf(
+        "karen_flag", "🚩", "🎌", "🏴", "🏳️", "🏁",
+        "🇲🇲", "🇹🇭", "🇺🇸", "🇬🇧", "🇯🇵", "🇰🇷", "🇨🇳", "🇮🇳", "🇫🇷", "🇩🇪",
+        "🇨🇦", "🇦🇺", "🇧🇷", "🇷🇺", "🇮🇹", "🇪🇸", "🇲🇽", "🇸🇬", "🇲🇾", "🇮🇩",
+        "🇵🇭", "🇻🇳", "🇰🇭", "🇱🇦", "🇹🇼", "🇭🇰", "🇸🇪", "🇳🇴", "🇫🇮", "🇩🇰",
+        "🇳🇱", "🇧🇪", "🇨🇭", "🇦🇹", "🇵🇹", "🇬🇷", "🇹🇷", "🇮🇪", "🇳🇿", "🇿🇦",
+        "🇪🇬", "🇦🇪", "🇸🇦", "🇮🇱", "🇵🇰", "🇧🇩", "🇳🇵", "🇱🇰", "🇺🇦", "🇵🇱"
+    )
+
     val EmojiCategories = listOf(
         EmojiCategoryData("Smileys", "😀", EmojiSmileys),
         EmojiCategoryData("Animals", "🐶", EmojiAnimals),
@@ -570,6 +579,7 @@ object KeyboardLayouts {
         EmojiCategoryData("Activities", "⚽️", EmojiActivities),
         EmojiCategoryData("Travel", "🚗", EmojiTravel),
         EmojiCategoryData("Objects", "💡", EmojiObjects),
-        EmojiCategoryData("Symbols", "❤️", EmojiSymbols)
+        EmojiCategoryData("Symbols", "❤️", EmojiSymbols),
+        EmojiCategoryData("Flags", "🚩", EmojiFlags)
     )
 }

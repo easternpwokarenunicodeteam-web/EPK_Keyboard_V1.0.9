@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,6 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.EPKUT.epkkeyboard.R
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1189,7 +1193,18 @@ fun EmojiOverlayContent(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(emoji, fontSize = if (isLandscape) 20.sp else 24.sp)
+                            if (emoji == "karen_flag") {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_karen_flag),
+                                    contentDescription = "Karen Flag",
+                                    modifier = Modifier
+                                        .padding(3.dp)
+                                        .fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Text(emoji, fontSize = if (isLandscape) 20.sp else 24.sp)
+                            }
                         }
                     }
                 }
